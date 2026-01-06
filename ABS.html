@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Airline Brasil Simulator</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background:#cde3ff;
+    text-align:center;
+    padding:20px;
+    font-size:18px;
+}
+.section { margin:25px 0; }
+select, button, input {
+    padding:12px 18px;
+    border-radius:6px;
+    margin:6px;
+    font-size:16px;
+}
+button { background:#004cff; color:white; border:none; cursor:pointer; }
+button:hover { background:#0035b3; }
+.vooCard {
+    background:white;
+    padding:18px;
+    margin:12px auto;
+    border-radius:10px;
+    width:420px;
+    font-size:16px;
+    text-align:left;
+}
+.tabs { margin:25px 0; }
+.tabButton { padding:12px 18px; cursor:pointer; border:none; border-radius:6px; margin:0 5px; background:#004cff; color:white; font-size:16px; }
+.tabButton.active { background:#0035b3; }
+.tabContent { display:none; font-size:16px; }
+</style>
+</head>
+<body>
+
+<div id="welcomeScreen">
+  <h1>Airline Brasil Simulator</h1>
+  <h2>✈ SEJA BEM-VINDO!</h2>
+</div>
+
+<div id="criarComp" class="section" style="display:none;">
+  <input id="nomeComp" placeholder="Nome da companhia (EX: Canastra!)"><br>
+  <small>⚠️ Use pelo menos um caractere especial (!?#$) no final do nome</small><br><br>
+  <h3>Escolha seu HUB</h3>
+  <select id="hub">
+    <option value="SBGR">SBGR - Guarulhos</option>
+    <option value="SBCF">SBCF - Confins</option>
+    <option value="SBGL">SBGL - Galeão</option>
+    <option value="SBBR">SBBR - Brasília</option>
+  </select><br><br>
+  <button onclick="entrar()">Criar / Entrar na Companhia</button>
+</div>
+
+<div id="jogo" style="display:none;">
+  <h2 id="titulo"></h2>
+  <h3>HUB: <span id="hubTxt"></span></h3>
+  <h3>Saldo: R$ <span id="saldoTxt">0</span></h3>
+
+  <div class="tabs">
+    <button class="tabButton active" onclick="abrirAba('loja')">Loja</button>
+    <button class="tabButton" onclick="abrirAba('rotas')">Rotas</button>
+    <button class="tabButton" onclick="abrirAba('voos')">Vôos</button>
+    <button class="tabButton" onclick="abrirAba('frota')">Frota</button>
+  </div>
+
+  <!-- LOJA -->
+  <div id="loja" class="tabContent" style="display:block;">
+    <h3>Comprar Aviões</h3>
+    <select id="fabricante" onchange="mostrarAvioes()">
+      <option value="">Selecione Fabricante</option>
+      <option value="Airbus">Airbus</option>
+      <option value="Boeing">Boeing</option>
+      <option value="Embraer">Embraer</option>
+      <option value="ATR">ATR</option>
+    </select>
+    <select id="aviaoLoja"></select>
+    <input type="number" id="qtdComprar" placeholder="Quantidade" min="1" value="1">
+    <button onclick="comprarAviao()">Comprar</button>
+  </div>
+
+  <!-- ROTAS -->
+  <div id="rotas" class="tabContent">
+    <h3>Rotas Disponíveis</h3>
+    <select id="destino">
+      <optgroup label="Nacionais">
+        <option value="SBCF">SBCF - Confins</option>
+        <option value="SBGL">SBGL - Galeão</option>
+        <option value="SBBR">SBBR - Brasília</option>
+        <option value="SBSP">SBSP - Congonhas</option>
+        <option value="SBRJ">SBRJ - Santos Dumont</option>
+        <option value="SBPA">SBPA - Porto Alegre</option>
+      </optgroup>
+      <optgroup label="Internacionais">
+        <option value="LPPT">LPPT - Lisboa</option>
+        <option value="LEMD">LEMD - Madrid</option>
+        <option value="KMIA">KMIA - Miami</option>
+        <option value="KLAX">KLAX - Los Angeles</option>
+        <option value="OMDB">OMDB - Dubai</option>
+        <option value="LFPG">LFPG - Paris</option>
+      </optgroup>
+    </select><br><br>
+    <h3>Escolha aeronave para voar</h3>
+    <select id="aviaoOperar"></select><br>
+    <button onclick="iniciarVoo()">🛫 Iniciar Voo</button>
+  </div>
+
+  <!-- VOOS -->
+  <div id="voos" class="tabContent">
+    <h3>Voos Ativos / Concluídos</h3>
+  </div>
+
+  <!-- FROTA -->
+  <div id="frota" class="tabContent">
+    <h3>Filtrar por Fabricante</h3>
+    <select id="filtroFabFrota" onchange="atualizarFrota()">
+      <option value="">Todos</option>
+      <option value="Airbus">Airbus</option>
+      <option value="Boeing">Boeing</option>
+      <option value="Embraer">Embraer</option>
+      <option value="ATR">ATR</option>
+    </select>
+    <h3>Frota Atual</h3>
+    <div id="frotaLista"></div>
+
+    <h3>Vender Avião</h3>
+    <select id="aviaoVender"></select>
+    <input type="number" id="qtdVender" placeholder="Quantidade" min="1" value="1">
+    <button onclick="venderAviao()">💸 Vender</button>
+  </div>
+</div>
+
+<script>
+// ===== VARIÁVEIS =====
+let saldo=15000000, frota=[], hubSalvo="", nomeSalvo="", voosAtivos=[];
+let aviõesDisponiveis = {
+  "Airbus":[
+    {modelo:"A320N",price:8000000,size:"medium"},
+    {modelo:"A319N",price:7000000,size:"medium"},
+    {modelo:"A330N",price:12000000,size:"large"},
+    {modelo:"A346",price:14000000,size:"large"},
+    {modelo:"A359",price:15000000,size:"large"},
+    {modelo:"A350K",price:15500000,size:"large"},
+    {modelo:"A380",price:18000000,size:"large"},
+    {modelo:"A220",price:7500000,size:"medium"},
+    {modelo:"A330F",price:13000000,size:"large"}
+  ],
+  "Boeing":[
+    {modelo:"B737",price:7000000,size:"medium"},
+    {modelo:"B757",price:9500000,size:"medium"},
+    {modelo:"B787",price:13000000,size:"large"},
+    {modelo:"B777",price:14000000,size:"large"},
+    {modelo:"B747",price:16000000,size:"large"},
+    {modelo:"B737F",price:9000000,size:"medium"},
+    {modelo:"B767F",price:13000000,size:"large"},
+    {modelo:"B767-400ER",price:14000000,size:"large"}
+  ],
+  "Embraer":[
+    {modelo:"E190",price:5000000,size:"medium"},
+    {modelo:"E195",price:5500000,size:"medium"},
+    {modelo:"E175",price:4500000,size:"medium"},
+    {modelo:"E190F",price:6000000,size:"medium"},
+    {modelo:"E195E2",price:6500000,size:"medium"}
+  ],
+  "ATR":[
+    {modelo:"ATR72",price:3500000,size:"small"}
+  ]
+};
+
+const rotasDistancia = {
+  "SBCF":2, "SBGL":2.5, "SBBR":2, "SBSP":2.3, "SBRJ":2.6, "SBPA":3,
+  "LPPT":7, "LEMD":6.5, "KMIA":8, "KLAX":10.5, "OMDB":14, "LFPG":9.5
+};
+
+const ganhos = {
+  "SBCF":1200000,"SBGL":1500000,"SBBR":1000000,"SBSP":900000,"SBRJ":800000,"SBPA":1100000,
+  "LPPT":5500000,"LEMD":5200000,"KMIA":6500000,"KLAX":7200000,"OMDB":8000000,"LFPG":7000000
+};
+
+// ===== FUNÇÕES =====
+function abrirAba(nome){
+  document.querySelectorAll(".tabContent").forEach(c=>c.style.display="none");
+  document.querySelectorAll(".tabButton").forEach(b=>b.classList.remove("active"));
+  document.getElementById(nome).style.display="block";
+  event.target.classList.add("active");
+}
+
+function mostrarAvioes(){
+  let fab = document.getElementById("fabricante").value;
+  let sel = document.getElementById("aviaoLoja");
+  sel.innerHTML="";
+  if(fab && aviõesDisponiveis[fab]){
+    aviõesDisponiveis[fab].forEach(a=>{
+      let o=document.createElement("option");
+      o.value=a.modelo;
+      o.text=`${a.modelo} - R$ ${a.price.toLocaleString("pt-BR")}`;
+      sel.add(o);
+    });
+  }
+}
+
+function entrar(){
+  let nome=document.getElementById("nomeComp").value.trim();
+  if(!nome.includes("!") && !nome.includes("?") && !nome.includes("#") && !nome.includes("$")){
+    return alert("Coloque pelo menos um caractere especial (!?#$) no final do nome!");
+  }
+  let hub=document.getElementById("hub").value;
+  let data = localStorage.getItem(nome);
+  if(data){
+    let obj = JSON.parse(data);
+    saldo=obj.saldo; frota=obj.frota; voosAtivos=obj.voos; hubSalvo=obj.hub;
+  } else {
+    saldo=15000000; frota=[]; voosAtivos=[]; hubSalvo=hub;
+  }
+  nomeSalvo=nome;
+  document.getElementById("welcomeScreen").style.display="none";
+  document.getElementById("criarComp").style.display="none";
+  document.getElementById("jogo").style.display="block";
+  document.getElementById("titulo").innerText="✈ "+nome+" Linhas Aéreas";
+  document.getElementById("hubTxt").innerText=hubSalvo;
+  atualizarSaldo();
+  atualizarFrota();
+  renderVoos();
+}
+
+function comprarAviao(){
+  let fab=document.getElementById("fabricante").value;
+  let modelo=document.getElementById("aviaoLoja").value;
+  let qtd=Number(document.getElementById("qtdComprar").value);
+  if(!fab || !modelo || qtd<1) return alert("Escolha fabricante, avião e quantidade válidos!");
+  let av = aviõesDisponiveis[fab].find(a=>a.modelo===modelo);
+  let custo=av.price*qtd;
+  if(saldo<custo) return alert("Saldo insuficiente!");
+  saldo-=custo;
+  // adiciona na frota
+  let existente=frota.find(a=>a.modelo===modelo);
+  if(existente) existente.qtd+=qtd;
+  else frota.push({modelo:av.modelo,size:av.size,qtd:qtd});
+  atualizarFrota();
+  atualizarSaldo();
+  salvar();
+}
+
+function venderAviao(){
+  let modelo=document.getElementById("aviaoVender").value;
+  let qtd=Number(document.getElementById("qtdVender").value);
+  let av=frota.find(a=>a.modelo===modelo);
+  if(!av || qtd<1 || av.qtd<qtd) return alert("Quantidade inválida ou avião não existe!");
+  let avInfo=null;
+  Object.values(aviõesDisponiveis).flat().forEach(a=>{if(a.modelo===modelo) avInfo=a;});
+  saldo+=avInfo.price*qtd*0.8; // venda com 80% do preço
+  av.qtd-=qtd;
+  if(av.qtd<=0) frota=frota.filter(a=>a.qtd>0);
+  atualizarFrota();
+  atualizarSaldo();
+  salvar();
+}
+
+function atualizarFrota(){
+  let sel=document.getElementById("aviaoOperar");
+  let selV=document.getElementById("aviaoVender");
+  sel.innerHTML=""; selV.innerHTML="";
+  frota.forEach(a=>{
+    sel.add(new Option(`${a.modelo} (${a.qtd} UN)` , a.modelo));
+    selV.add(new Option(`${a.modelo} (${a.qtd} UN)` , a.modelo));
+  });
+  let txt=frota.map(a=>`${a.modelo} ${a.qtd} UN`).join(" • ");
+  document.getElementById("frotaLista").innerText=txt;
+}
+
+function iniciarVoo(){
+  if(frota.length===0) return alert("Compre pelo menos 1 avião!");
+  let dest=document.getElementById("destino").value;
+  let avSel=document.getElementById("aviaoOperar").value;
+  let av=frota.find(a=>a.modelo===avSel);
+  if(!av || av.qtd<1) return alert("Todos os aviões desse modelo estão em voo! Compre mais unidades.");
+  let isInt=["LPPT","LEMD","KMIA","KLAX","OMDB","LFPG"].includes(dest);
+  if(isInt && av.size!=="large") return alert("Essa aeronave não pode fazer voos internacionais!");
+  let dist=rotasDistancia[dest];
+  let tempo=(dist*2*1000); // aumenta tempo de voo
+  av.qtd--; // ocupa avião
+  let id=Date.now();
+  let card=document.createElement("div");
+  card.className="vooCard";
+  card.id=id;
+  card.innerHTML=`🛫 ${av.modelo} | ${hubSalvo} → ${dest}<br>🌍 ${isInt?"Internacional":"Nacional"}<br>⏱ Tempo: ${(tempo/1000/60).toFixed(1)} min<br>💰 Ganho: R$ ${ganhos[dest].toLocaleString("pt-BR")}<br>Status: ⏳ Em progresso...`;
+  document.getElementById("voos").appendChild(card);
+  voosAtivos.push({id:id, modelo:av.modelo, destino:dest, isInt:isInt, tempo:tempo});
+  salvar();
+  setTimeout(()=>{
+    av.qtd++;
+    card.innerHTML=`🛬 ${av.modelo} | ${hubSalvo} → ${dest} concluído!<br>💰 +R$ ${ganhos[dest].toLocaleString("pt-BR")}<br>(Sumindo em 10s...)`;
+    saldo+=ganhos[dest];
+    atualizarSaldo();
+    setTimeout(()=>card.remove(),10000);
+    voosAtivos=voosAtivos.filter(v=>v.id!==id);
+    salvar();
+  },tempo);
+  atualizarFrota();
+}
+
+function atualizarSaldo(){ document.getElementById("saldoTxt").innerText=saldo.toLocaleString("pt-BR"); }
+
+function renderVoos(){
+  document.getElementById("voos").innerHTML="";
+  voosAtivos.forEach(v=>{
+    let card=document.createElement("div");
+    card.className="vooCard"; card.id=v.id;
+    card.innerHTML=`🛫 ${v.modelo} | ${hubSalvo} → ${v.destino}<br>🌍 ${v.isInt?"Internacional":"Nacional"}<br>⏱ Tempo: ${(v.tempo/1000/60).toFixed(1)} min<br>💰 Ganho: R$ ${ganhos[v.destino].toLocaleString("pt-BR")}<br>Status: ⏳ Em progresso...`;
+    document.getElementById("voos").appendChild(card);
+  });
+}
+
+function salvar(){
+  localStorage.setItem(nomeSalvo, JSON.stringify({saldo:saldo,frota:frota,voos:voosAtivos,hub:hubSalvo}));
+}
+setTimeout(()=>{document.getElementById("welcomeScreen").style.display="none"; document.getElementById("criarComp").style.display="block";},2000);
+</script>
+</body>
+</html>
